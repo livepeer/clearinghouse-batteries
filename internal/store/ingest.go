@@ -55,6 +55,9 @@ func (s *Store) Ingest(ctx context.Context, topic string, partition int, offset 
 	if offset < 0 || offset == math.MaxInt64 {
 		return errors.New("invalid Kafka offset")
 	}
+	if raw == nil {
+		raw = []byte{} // SQLite binds a nil slice as NULL.
+	}
 	start := time.Now()
 	var charge *big.Int
 	var applied SignedTicketEvent

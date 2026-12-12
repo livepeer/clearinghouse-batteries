@@ -308,8 +308,16 @@ func TestIngestExactMoneyReplayQuarantineOverdraw(t *testing.T) {
 	require.NoError(t, f.DB.Ingest(ctx, "test", 0, 0, raw))
 	require.NoError(t, f.DB.Ingest(ctx, "test", 0, 0, raw))
 	require.NoError(t, f.DB.Ingest(ctx, "test", 0, 1, raw))
-	require.NoError(t, f.DB.Ingest(ctx, "test", 0, 2, []byte(`{bad`)))
-	require.NoError(t, f.DB.Ingest(ctx, "test", 0, 3, f.Event(t, "event-2", "17", testutil.PM)))
+	require.NoError(t, f.DB.Ingest(ctx, "test", 0, 2, nil))
+	require.NoError(t, f.DB.Ingest(ctx, "test", 0, 3, []byte{}))
+	// Resume from the durable checkpoint after both quarantined records.
+	db, err := store.Open(ctx, f.Path, false)
+	require.NoError(t, err)
+	defer db.Close()
+	next, _, _, err := db.Checkpoint(ctx, "kafka", store.KafkaStream("test", 0))
+	require.NoError(t, err)
+	require.EqualValues(t, 4, next)
+	require.NoError(t, db.Ingest(ctx, "test", 0, next, f.Event(t, "event-2", "17", testutil.PM)))
 	bal, err := store.Balance(ctx, f.DB.DB, "allocation_available", f.Allocation)
 	require.NoError(t, err)
 	if bal.String() != "-17" {
@@ -325,24 +333,23 @@ func TestIngestExactMoneyReplayQuarantineOverdraw(t *testing.T) {
 	if signed != 2 {
 		t.Fatal(signed)
 	}
-	rows, err := f.DB.Rows(ctx, `SELECT status FROM usage_events ORDER BY offset`)
+	rows, err := f.DB.Rows(ctx, `SELECT status, length(raw_payload) AS size FROM usage_events ORDER BY offset`)
 	require.NoError(t, err)
-	if rows[1]["status"] != "duplicate" || rows[2]["status"] != "quarantined" {
-		t.Fatal(rows)
+	require.Len(t, rows, 5)
+	require.Equal(t, "duplicate", rows[1]["status"])
+	for _, row := range rows[2:4] {
+		require.Equal(t, "quarantined", row["status"])
+		require.EqualValues(t, 0, row["size"])
 	}
-	next, _, _, err := f.DB.Checkpoint(ctx, "kafka", store.KafkaStream("test", 0))
+	next, _, _, err = f.DB.Checkpoint(ctx, "kafka", store.KafkaStream("test", 0))
 	require.NoError(t, err)
-	if next != 4 {
+	if next != 5 {
 		t.Fatal(next)
 	}
-	if err := f.DB.Ingest(ctx, "test", 0, 5, raw); err == nil {
+	if err := f.DB.Ingest(ctx, "test", 0, next+1, raw); err == nil {
 		t.Fatal("gap accepted")
 	}
-	// A new connection resumes from the durable accounting checkpoint.
-	db, err := store.Open(ctx, f.Path, false)
-	require.NoError(t, err)
-	defer db.Close()
-	require.NoError(t, db.Ingest(ctx, "test", 0, 3, f.Event(t, "event-2", "17", testutil.PM)))
+	require.NoError(t, f.DB.Ingest(ctx, "test", 0, next-1, f.Event(t, "event-2", "17", testutil.PM)))
 	assertBalanced(t, f.DB)
 }
 
