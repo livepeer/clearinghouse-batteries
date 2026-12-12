@@ -269,7 +269,8 @@ write the URL without a trailing newline.
 
 The accounting database defaults to `clearinghouse.db` in the working directory.
 Embedded Kafka's `minikafka_*.db` files are stored beside the database selected
-by `--db-path`.
+by `--db-path`. Use the same `--db-path` for service and CLI commands that share
+a database.
 
 | Command | Purpose |
 | --- | --- |
@@ -329,7 +330,7 @@ See [API.md](API.md) for the webhook, management, and health endpoints.
 
 ## Development
 
-Builds require Go 1.27.3, CGO, and a C compiler for SQLite. `make check` runs
+Builds require Go 1.27.5, CGO, and a C compiler for SQLite. `make check` runs
 race-enabled tests, `go vet`, Staticcheck, a vulnerability scan, and a production
 build. Tests use local fixtures without a live chain or production credentials.
 Run `./bin/clearinghouse --version` to inspect the version and source commit.
