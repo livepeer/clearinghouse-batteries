@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/ethereum/go-ethereum v1.17.11
-	github.com/j0sh/boa v1.0.5
+	github.com/j0sh/boa v1.0.6
 	github.com/j0sh/minikafka v0.0.0-20261016010625-aeee8b249880
 	github.com/mattn/go-sqlite3 v1.14.53
 	github.com/prometheus/client_golang v1.25.0
